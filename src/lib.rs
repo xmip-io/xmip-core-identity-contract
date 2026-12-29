@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 
-//! Identify by contract: the Contract the first section is bound to, read
-//! out of what is there and proving nothing.
+//! Identify by contract: the Contract the Receive Location binds its content
+//! to, which proves nothing.
 //!
 //! A binding is a statement about the content's shape, and anyone who can
 //! produce the shape can produce the binding, so it names no Party: the
@@ -11,22 +11,20 @@
 //! compares that Party with the one the sender proved and refuses another,
 //! once (ADR-0019, amendment 2026-11-11; ADR-0050 section 5).
 //!
-//! A section bound to no contract carries nothing this identifier
-//! recognizes; a binding with no name is an error, not an absence.
+//! A binding with no name is an error, not an absence.
 //!
 //! The interchange senders ADR-0050 lists beside this leaf — ISA06, UNB S002,
 //! MSH-3 — are promoted by the EDI and HL7 content technologies and read by
 //! `identify/message` under their promoted names; this leaf reads the
 //! binding, not the envelope.
 
-use identify::{IdentifyError, MessageIdentifier, Presented};
-use message::Message;
+use identify::{IdentifyError, Presented, StreamIdentifier};
+use stream::Stream;
 use xcore::Mechanism;
 
 /// The mechanism this module implements, declared here.
 ///
-/// The Contract the first section is bound to, as the content claims it; it
-/// names no Party (ADR-0019, amendment 2026-11-11). **Identifies. Does not
+/// The Contract the content is bound to where it arrives; it names no Party (ADR-0019, amendment 2026-11-11). **Identifies. Does not
 /// authenticate.**
 #[must_use]
 pub fn mechanism() -> Mechanism {
@@ -39,61 +37,50 @@ pub fn mechanism() -> Mechanism {
     )
 }
 
-/// Reads the Contract the first section is bound to.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct Contract;
+/// Presents the Contract a Receive Location binds its content to.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Contract {
+    name: String,
+}
 
-impl MessageIdentifier for Contract {
+impl Contract {
+    /// The Contract `name`, as the Receive Location names it.
+    #[must_use]
+    pub fn new(name: impl Into<String>) -> Self {
+        Self { name: name.into() }
+    }
+}
+
+impl StreamIdentifier for Contract {
     fn mechanism(&self) -> Mechanism {
         mechanism()
     }
 
-    fn identify(&self, message: &Message) -> Result<Option<Presented>, IdentifyError> {
-        let Some(contract) = message
-            .sections()
-            .first()
-            .and_then(|section| section.contract.as_deref())
-        else {
-            return Ok(None);
-        };
-        if contract.trim().is_empty() {
+    fn identify(&self, _stream: &Stream) -> Result<Option<Presented>, IdentifyError> {
+        if self.name.trim().is_empty() {
             return Err(IdentifyError::new(
-                "the first section is bound to a contract with no name",
+                "the content is bound to a contract with no name",
             ));
         }
-
-        Ok(Some(Presented::detected(self.mechanism(), contract)))
+        Ok(Some(Presented::detected(self.mechanism(), &self.name)))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use context::MessageContext;
-    use message::{MessageSection, MessageTreatment};
-    use stream::Stream;
-    use xcore::{Established, Layer, MessageId, SectionId, StreamId};
+    use xcore::{Established, Layer, StreamId};
 
-    fn message(contract: Option<&str>) -> Message {
-        Message::received(
-            MessageId::new(1),
-            vec![MessageSection {
-                section_id: SectionId::new(2),
-                name: None,
-                stream: Stream::new(StreamId::new(3), b"<Order/>".to_vec(), None),
-                contract: contract.map(str::to_string),
-            }],
-            MessageContext::new(),
-            MessageTreatment::default(),
-        )
+    fn stream() -> Stream {
+        Stream::new(StreamId::new(3), b"<Order/>".to_vec(), None)
     }
 
     #[test]
     fn the_bound_contract_is_a_detected_claim_and_names_no_party() {
-        let claim = Contract
-            .identify(&message(Some("party-x-orders-v2")))
-            .expect("the message should be read")
-            .expect("the message should carry a claim");
+        let claim = Contract::new("party-x-orders-v2")
+            .identify(&stream())
+            .expect("the stream should be read")
+            .expect("the stream should carry a claim");
 
         assert_eq!(claim.value, "party-x-orders-v2");
         assert_eq!(claim.established, Established::Detected);
@@ -103,38 +90,11 @@ mod tests {
     }
 
     #[test]
-    fn a_section_bound_to_no_contract_presents_nothing() {
-        assert!(
-            Contract
-                .identify(&message(None))
-                .expect("the message should be read")
-                .is_none()
-        );
-    }
-
-    #[test]
     fn a_binding_without_a_name_is_an_error_and_not_an_absence() {
-        let failure = Contract
-            .identify(&message(Some("  ")))
+        let failure = Contract::new("  ")
+            .identify(&stream())
             .expect_err("a binding without a name should be refused");
 
         assert!(failure.message.contains("no name"), "{failure}");
-    }
-
-    #[test]
-    fn a_message_with_no_sections_presents_nothing() {
-        let message = Message::received(
-            MessageId::new(1),
-            Vec::<MessageSection>::new(),
-            MessageContext::new(),
-            MessageTreatment::default(),
-        );
-
-        assert!(
-            Contract
-                .identify(&message)
-                .expect("the message should be read")
-                .is_none()
-        );
     }
 }
