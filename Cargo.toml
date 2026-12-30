@@ -1,10 +1,10 @@
 [package]
-name = "xmip-core-identify-contract"
+name = "xmip-core-identity-contract"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-repository = "https://github.com/xmip-io/xmip-core-identify-contract"
-description = "Identify by contract: the Contract the content is bound to, a detected claim that names no Party. A xmip-core-identify technology."
+repository = "https://github.com/xmip-io/xmip-core-identity-contract"
+description = "Identity by Contract: names the Contract the content is bound to, and decides whether the identity the sender proved may present content under it. A xmip-core-identity technology."
 publish.workspace = true
 
 [lib]
@@ -14,9 +14,23 @@ path = "src/lib.rs"
 # A Technology depends on its parent Capability, never the reverse
 # (repository-model.md). The mechanism is xmip-core's, declared once; the
 # Stream is the Foundation's.
-identify = { workspace = true }
+# A Technology depends on its parent Capability, never the reverse
+# (repository-model.md). The Authorizer trait is authorize's, the facts it
+# judges are context's, and the layer and Party identifier are xmip-core's.
+identity = { workspace = true }
 xcore = { workspace = true }
-stream = { workspace = true }
+stream = { workspace = true, optional = true }
+context = { workspace = true, optional = true }
+
+# Each act of this technology is a feature, so a build links the ones it uses.
+[features]
+default = ["identify", "authorize"]
+identify = ["dep:stream"]
+authorize = ["dep:context"]
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+# The mechanisms a test stands in with, which no module declares.
+xcore = { workspace = true, features = ["test-support"] }
