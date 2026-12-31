@@ -17,7 +17,7 @@
 //! binding, not the envelope.
 
 use identity::identify::{IdentifyError, Presented, XmipStreamIdentifier};
-use stream::XmipStream;
+use stream::BaseStream;
 use xcore::Mechanism;
 
 /// The mechanism this module implements, declared here.
@@ -54,7 +54,7 @@ impl XmipStreamIdentifier for Contract {
         mechanism()
     }
 
-    fn identify(&self, _stream: &XmipStream) -> Result<Option<Presented>, IdentifyError> {
+    fn identify(&self, _stream: &BaseStream) -> Result<Option<Presented>, IdentifyError> {
         if self.name.trim().is_empty() {
             return Err(IdentifyError::new(
                 "the content is bound to a contract with no name",
@@ -67,6 +67,7 @@ impl XmipStreamIdentifier for Contract {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use stream::XmipStream;
     use xcore::{Established, Layer, XmipStreamId};
 
     fn stream() -> XmipStream {
