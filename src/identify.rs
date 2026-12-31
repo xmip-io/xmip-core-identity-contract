@@ -16,8 +16,8 @@
 //! `identity/stream` under their promoted names; this leaf reads the
 //! binding, not the envelope.
 
-use identity::identify::{IdentifyError, Presented, StreamIdentifier};
-use stream::Stream;
+use identity::identify::{IdentifyError, Presented, XmipStreamIdentifier};
+use stream::XmipStream;
 use xcore::Mechanism;
 
 /// The mechanism this module implements, declared here.
@@ -49,12 +49,12 @@ impl Contract {
     }
 }
 
-impl StreamIdentifier for Contract {
+impl XmipStreamIdentifier for Contract {
     fn mechanism(&self) -> Mechanism {
         mechanism()
     }
 
-    fn identify(&self, _stream: &Stream) -> Result<Option<Presented>, IdentifyError> {
+    fn identify(&self, _stream: &XmipStream) -> Result<Option<Presented>, IdentifyError> {
         if self.name.trim().is_empty() {
             return Err(IdentifyError::new(
                 "the content is bound to a contract with no name",
@@ -67,10 +67,10 @@ impl StreamIdentifier for Contract {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use xcore::{Established, Layer, StreamId};
+    use xcore::{Established, Layer, XmipStreamId};
 
-    fn stream() -> Stream {
-        Stream::new(StreamId::new(3), b"<Order/>".to_vec(), None)
+    fn stream() -> XmipStream {
+        XmipStream::new(XmipStreamId::new(3), b"<Order/>".to_vec(), None)
     }
 
     #[test]
